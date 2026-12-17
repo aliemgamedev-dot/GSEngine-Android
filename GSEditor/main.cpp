@@ -20,6 +20,13 @@
 #include "../GSCore/render.c"
 #include "../GSCore/audio.c"
 #include "../GSCore/tilemap.c"
+#include "../GSCore/scene.c"          
+
+// ---- NUEVO: proyectos y archivos ----
+#define GS_USE_SDL                    
+#include "storage.h"
+#include "files.h"
+#include "project.h"
 
 static Engine engine;   // static: vive fuera de la pila (es grande)
 
@@ -37,12 +44,15 @@ int main(int, char**) {
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;
-    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;      // (paso 2) activa el docking
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;      // activa el docking
     ImGui::GetStyle().FontScaleMain = 2.5f;
 
     ImGui::StyleColorsDark();
     ImGui_ImplSDL2_InitForOpenGL(w, gl);
     ImGui_ImplOpenGL3_Init("#version 100");
+
+    storage_iniciar();                                     
+    archivos_iniciar(g_storage_base.c_str());              
 
     engine_init(&engine);
     object_create(&engine, "Jugador", OBJ_TYPE_SPRITE, 120, 80, 1);
@@ -81,7 +91,7 @@ int main(int, char**) {
         ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
 
         // ---- Escena (NUEVO, paso 5) ----
-        render_scene(&engine, fb);                       // 1) el motor dibuja en fb
+        render_scene(&engine, fb);                       // el motor dibuja en fb
         for (int i = 0; i < SCREEN_WIDTH * SCREEN_HEIGHT; i++) {   // 2) BGR555 -> RGBA8888
             Color c = fb[i];
             rgba[i * 4 + 0] = (c & 31) << 3;
@@ -89,11 +99,11 @@ int main(int, char**) {
             rgba[i * 4 + 2] = ((c >> 10) & 31) << 3;
             rgba[i * 4 + 3] = 255;
         }
-        glBindTexture(GL_TEXTURE_2D, tex);               // 3) subir a la textura
+        glBindTexture(GL_TEXTURE_2D, tex);               // subir a la textura
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT,
                         GL_RGBA, GL_UNSIGNED_BYTE, rgba);
 
-        ImGui::Begin("Escena");                          // 4) mostrarla en un panel
+        ImGui::Begin("Escena");                          // mostrarla en un panel
         ImVec2 libre = ImGui::GetContentRegionAvail();
         float escala = libre.x / SCREEN_WIDTH;
         if (SCREEN_HEIGHT * escala > libre.y) escala = libre.y / SCREEN_HEIGHT;
@@ -101,11 +111,10 @@ int main(int, char**) {
         ImGui::Image((ImTextureID)(intptr_t)tex,
                      ImVec2(SCREEN_WIDTH * escala, SCREEN_HEIGHT * escala));
         ImGui::End();
-        
-        // --- files ---
-        ImGui::Begin("files");
-        ImGui::Text("texto");
-        ImGui::End();
+
+        // --- files --- 
+        panel_archivos();
+        panel_nuevo_proyecto();
 
         // ---- Jerarquia (paso 4) ----
         ImGui::Begin("Jerarquia");
